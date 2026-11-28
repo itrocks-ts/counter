@@ -11,7 +11,6 @@ import type { SearchType }         from '@itrocks/storage'
 import { Sort }                    from '@itrocks/storage'
 import type { AfterDeleteContext } from '@itrocks/storage-event'
 import type { BeforeSaveContext }  from '@itrocks/storage-event'
-import { saveWithEvents }          from '@itrocks/storage-event'
 import { storeOf }                 from '@itrocks/store'
 import { relative }                from 'node:path'
 import { sep }                     from 'node:path'
@@ -26,9 +25,6 @@ import { numericCounterReference } from './numbering'
 import { rawCounterValue }         from './numbering'
 import { rewindCounterValue }      from './numbering'
 
-type CounterDeleteSource   = CounterStorage & Pick<DataSource, 'deleteId'>
-export type CounterStorage = Pick<DataSource, 'connectObject' | 'read' | 'save' | 'search' | 'searchOne'>
-
 function classPathOf(type: Type)
 {
 	const file = fileOf(type)
@@ -40,7 +36,7 @@ function classPathOf(type: Type)
 	return `/${path}:${baseType(type).name}`
 }
 
-export async function incrementCounters<T extends object>(object: T, context: BeforeSaveContext<CounterStorage>)
+export async function incrementCounters<T extends object>(object: T, context: BeforeSaveContext)
 {
 	const { afterSave, existing, source } = context
 	const type = typeOf(object)
@@ -89,7 +85,7 @@ export async function incrementCounters<T extends object>(object: T, context: Be
 }
 
 async function keepAssignment(
-	source: CounterStorage, entry: Entity<CounterEntry>, value: CounterValue, ownerId: Identifier
+	source: DataSource, entry: Entity<CounterEntry>, value: CounterValue, ownerId: Identifier
 )
 {
 	await source.save(Object.assign(new CounterAssignment(), {
@@ -100,13 +96,13 @@ async function keepAssignment(
 }
 
 async function referenceOwner<T extends object>(
-	source: CounterStorage, type: Type<T>, name: keyof T, reference: CounterReference
+	source: DataSource, type: Type<T>, name: keyof T, reference: CounterReference
 )
 {
 	return (await source.searchOne(type, { [name]: reference } as SearchType<T>, new Limit(1)))?.id
 }
 
-export async function rewindCounters<T extends object>(object: T, context: AfterDeleteContext<CounterDeleteSource>)
+export async function rewindCounters<T extends object>(object: T, context: AfterDeleteContext)
 {
 	const { id, source } = context
 	if (id === undefined) return
@@ -132,14 +128,14 @@ export async function rewindCounters<T extends object>(object: T, context: After
 	}
 }
 
-function saveCounterValue(source: CounterStorage, entry: Entity<CounterEntry>, lastValue: string)
+function saveCounterValue(source: DataSource, entry: Entity<CounterEntry>, lastValue: string)
 {
 	const change = Object.assign(Object.create(CounterEntry.prototype) as CounterEntry, { lastValue })
 	return source.save(source.connectObject(change, entry.id))
 }
 
 async function usedCounterValues<T extends object>(
-	source: CounterStorage, type: Type<T>, name: keyof T, entry: Entity<CounterEntry>
+	source: DataSource, type: Type<T>, name: keyof T, entry: Entity<CounterEntry>
 )
 {
 	const references = new Map<string, CounterReference>()
@@ -157,11 +153,4 @@ async function usedCounterValues<T extends object>(
 	})
 
 	return { tracked, untracked }
-}
-
-export function writeCounters<T extends object>(
-	source: CounterStorage, object: T, write: () => Promise<Entity<T>>, existing?: Entity<T>
-): Promise<Entity<T>>
-{
-	return saveWithEvents(source, object, write, { existing })
 }

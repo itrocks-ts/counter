@@ -27,10 +27,7 @@
 	"engines": {
 		"node": ">=24"
 	},
-	"exports": {
-		".": "./cjs/counter.js",
-		"./storage": "./cjs/storage.js"
-	},
+	"exports": "./cjs/counter.js",
 	"files": [
 		"LICENSE",
 		"README.md",
@@ -57,5 +54,5 @@
 	"scripts": {
 		"build": "tsc"
 	},
-	"version": "0.2.2"
+	"version": "0.3.0"
 }

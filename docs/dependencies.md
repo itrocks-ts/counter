@@ -13,14 +13,11 @@ Counter allocation and rewind assume one writer at a time. A failed storage oper
 
 ## Use with it.rocks
 
-Use a data source that dispatches storage events for the usual save and delete operations.
+The framework composes `HasStorageEvents` into the data source. The usual save and delete operations run the
+counter handlers automatically.
 
 ## Use outside it.rocks
 
-Use the [storage event integration](https://github.com/itrocks-ts/storage-event/blob/main/docs/dependencies.md)
-for the chosen data source. It must support standard storage operations for reading, saving and searching
-entities and deleting assignments by identifier.
-
-An adapter that manages its own event dispatch can call `writeCounters(source, object, write, existing?)` from
-`@itrocks/counter/storage` to dispatch save events. Pass the connected entity as `existing` on updates and return
-the saved entity from `write`. After deletion, dispatch `AfterDelete` with each deleted record and its identifier.
+Extend `HasStorageEvents` from
+[`@itrocks/storage-event`](https://github.com/itrocks-ts/storage-event/blob/main/docs/dependencies.md)
+in the chosen data source. Implement the storage operations for reading, searching, persisting and removing entities.
