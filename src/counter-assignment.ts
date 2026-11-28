@@ -1,7 +1,7 @@
-import { Representative }   from '@itrocks/class-view'
-import { MaxLength }        from '@itrocks/length'
-import { Store }            from '@itrocks/store'
-import { Unique }           from '@itrocks/unique'
+import { Representative } from '@itrocks/class-view'
+import { MaxLength }      from '@itrocks/length'
+import { Store }          from '@itrocks/store'
+import { Unique }         from '@itrocks/unique'
 
 @Representative('counterKey', 'lastValue')
 @Store('counter_assignment')

@@ -32,11 +32,12 @@ export function counterProperties<T extends object>(type: ObjectOrType<T>): Coun
 	return new ReflectClass(type).properties.flatMap(property => {
 		const { name } = property
 		const defaults = counterOf(type, name)
-		if (typeof name !== 'string' || !defaults) return []
+		if ((typeof name !== 'string') || !defaults) return []
 		const valueType = property.type.type
-		if (valueType !== Number && valueType !== String) {
+		if ((valueType !== Number) && (valueType !== String)) {
 			throw new TypeError('A counter property must be a number or a string')
 		}
+
 		return [{ defaults, name, numeric: valueType === Number }]
 	})
 }

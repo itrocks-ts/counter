@@ -1,47 +1,52 @@
-import { appDir }                     from '@itrocks/app-dir'
-import { fileOf }                     from '@itrocks/class-file'
-import type { Type }                  from '@itrocks/class-type'
-import { baseType }                   from '@itrocks/class-type'
-import { typeOf }                     from '@itrocks/class-type'
-import type { DataSource }            from '@itrocks/storage'
-import type { Entity }                from '@itrocks/storage'
-import type { Identifier }            from '@itrocks/storage'
-import { Limit }                      from '@itrocks/storage'
-import type { SearchType }            from '@itrocks/storage'
-import { Sort }                       from '@itrocks/storage'
-import type { AfterDeleteContext }    from '@itrocks/storage-event'
-import type { BeforeSaveContext }     from '@itrocks/storage-event'
-import { saveWithEvents }             from '@itrocks/storage-event'
-import { storeOf }                    from '@itrocks/store'
-import { relative }                   from 'node:path'
-import { sep }                        from 'node:path'
-import { CounterAssignment }          from './counter-assignment'
-import { CounterEntry }               from './counter-entry'
-import { counterProperties }          from './counter-property'
-import type { CounterReference }      from './numbering'
-import type { CounterValue }          from './numbering'
-import { assertNumericCounter }       from './numbering'
-import { nextRawCounterValue }        from './numbering'
-import { numericCounterReference }   from './numbering'
-import { rawCounterValue }            from './numbering'
-import { rewindCounterValue }         from './numbering'
+import { appDir }                  from '@itrocks/app-dir'
+import { fileOf }                  from '@itrocks/class-file'
+import { baseType }                from '@itrocks/class-type'
+import type { Type }               from '@itrocks/class-type'
+import { typeOf }                  from '@itrocks/class-type'
+import type { DataSource }         from '@itrocks/storage'
+import type { Entity }             from '@itrocks/storage'
+import type { Identifier }         from '@itrocks/storage'
+import { Limit }                   from '@itrocks/storage'
+import type { SearchType }         from '@itrocks/storage'
+import { Sort }                    from '@itrocks/storage'
+import type { AfterDeleteContext } from '@itrocks/storage-event'
+import type { BeforeSaveContext }  from '@itrocks/storage-event'
+import { saveWithEvents }          from '@itrocks/storage-event'
+import { storeOf }                 from '@itrocks/store'
+import { relative }                from 'node:path'
+import { sep }                     from 'node:path'
+import { CounterAssignment }       from './counter-assignment'
+import { CounterEntry }            from './counter-entry'
+import { counterProperties }       from './counter-property'
+import { assertNumericCounter }    from './numbering'
+import type { CounterReference }   from './numbering'
+import type { CounterValue }       from './numbering'
+import { nextRawCounterValue }     from './numbering'
+import { numericCounterReference } from './numbering'
+import { rawCounterValue }         from './numbering'
+import { rewindCounterValue }      from './numbering'
 
+type CounterDeleteSource   = CounterStorage & Pick<DataSource, 'deleteId'>
 export type CounterStorage = Pick<DataSource, 'connectObject' | 'read' | 'save' | 'search' | 'searchOne' | 'select'>
-type CounterDeleteSource = CounterStorage & Pick<DataSource, 'deleteId'>
 
 function classPathOf(type: Type)
 {
 	const file = fileOf(type)
-	if (!file) throw new TypeError('A counter property requires a class with a known file path')
+	if (!file) {
+		throw new TypeError('A counter property requires a class with a known file path')
+	}
 	const path = relative(appDir, file).split(sep).join('/').replace(/\.[cm]?[jt]s$/, '')
+
 	return `/${path}:${baseType(type).name}`
 }
 
 export async function incrementCounters<T extends object>(object: T, context: BeforeSaveContext<CounterStorage>)
 {
-	const { source, existing, afterSave } = context
+	const { afterSave, existing, source } = context
 	const type = typeOf(object)
-	if (!storeOf(type)) throw new TypeError('A counter property requires a stored class')
+	if (!storeOf(type)) {
+		throw new TypeError('A counter property requires a stored class')
+	}
 	const classPath = classPathOf(type)
 	const stored    = existing && await source.read(type, existing.id)
 	if (existing && !stored) return
@@ -56,14 +61,20 @@ export async function incrementCounters<T extends object>(object: T, context: Be
 		const target = { classPath, property: name }
 		const record = await source.searchOne(CounterEntry, target, new Limit(1))
 		const entry  = record ?? Object.assign(new CounterEntry(), defaults, target)
-		if (numeric) assertNumericCounter(entry)
+		if (numeric) {
+			assertNumericCounter(entry)
+		}
+
 		const referenceOf = (value: string) => numeric ? numericCounterReference(value) : value
-		const next = await nextRawCounterValue(
+		const next        = await nextRawCounterValue(
 			entry,
 			async reference => (await referenceOwner(source, type, name, referenceOf(reference))) !== undefined,
 			async () => {
-				if (!record) return []
+				if (!record) {
+					return []
+				}
 				const { tracked, untracked } = await usedCounterValues(source, type, name, record)
+
 				return [...tracked, ...untracked]
 			}
 		)
@@ -105,7 +116,7 @@ export async function rewindCounters<T extends object>(object: T, context: After
 	const ownerKey  = String(id)
 	for (const { name } of counterProperties(type)) {
 		const reference: unknown = object[name]
-		if (typeof reference !== 'number' && (typeof reference !== 'string' || !reference)) continue
+		if ((typeof reference !== 'number') && ((typeof reference !== 'string') || !reference)) continue
 		const entry = await source.searchOne(CounterEntry, { classPath, property: name }, new Limit(1))
 		if (!entry) continue
 
@@ -115,10 +126,10 @@ export async function rewindCounters<T extends object>(object: T, context: After
 		if (assignment) {
 			await source.deleteId(CounterAssignment, assignment.id)
 		}
-		if (raw === entry.lastValue || (!assignment && reference === entry.lastValue)) {
-			const { tracked, untracked } = await usedCounterValues(source, type, name, entry)
-			await saveCounterValue(source, entry, tracked[0] ?? rewindCounterValue(untracked) ?? '')
-		}
+		if ((raw !== entry.lastValue) && (assignment || (reference !== entry.lastValue))) continue
+
+		const { tracked, untracked } = await usedCounterValues(source, type, name, entry)
+		await saveCounterValue(source, entry, tracked[0] ?? rewindCounterValue(untracked) ?? '')
 	}
 }
 
@@ -135,18 +146,21 @@ async function usedCounterValues<T extends object>(
 	const references = new Map<string, CounterReference>()
 	for (const { cells: [cell], rootId } of (await source.select(type, [String(name)])).rows) {
 		if (
-			cell.kind === 'value'
-			&& (typeof cell.value === 'number' || (typeof cell.value === 'string' && cell.value))
+			(cell.kind !== 'value')
+			|| ((typeof cell.value !== 'number') && ((typeof cell.value !== 'string') || !cell.value))
 		) {
-			references.set(String(rootId), cell.value)
+			continue
 		}
+
+		references.set(String(rootId), cell.value)
 	}
 	const assignments = await source.search(CounterAssignment, { counterKey: String(entry.id) }, new Sort(['-id']))
-	const tracked = assignments.flatMap(({ lastValue, ownerKey }) => references.delete(ownerKey) ? [lastValue] : [])
-	const untracked = [...references.values()].flatMap(reference => {
+	const tracked     = assignments.flatMap(({ lastValue, ownerKey }) => references.delete(ownerKey) ? [lastValue] : [])
+	const untracked   = [...references.values()].flatMap(reference => {
 		const raw = rawCounterValue(reference, entry)
 		return raw ? [raw] : []
 	})
+
 	return { tracked, untracked }
 }
 
