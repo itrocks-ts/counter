@@ -1,0 +1,2 @@
+routes:
+  /counter: '@itrocks/counter:CounterEntry'
