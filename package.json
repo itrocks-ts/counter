@@ -1,0 +1,77 @@
+{
+	"author": {
+		"name": "Baptiste Pillot",
+		"email": "baptiste@pillot.fr"
+	},
+	"dependencies": {
+		"@itrocks/app-dir": "latest",
+		"@itrocks/class-file": "latest",
+		"@itrocks/class-type": "latest",
+		"@itrocks/class-view": "latest",
+		"@itrocks/decorator": "latest",
+		"@itrocks/length": "latest",
+		"@itrocks/property-view": "latest",
+		"@itrocks/reflect": "latest",
+		"@itrocks/storage": "latest",
+		"@itrocks/storage-event": "^0.0.1",
+		"@itrocks/store": "latest",
+		"@itrocks/transformer": "latest",
+		"@itrocks/unique": "latest",
+		"@itrocks/value": "latest"
+	},
+	"description": "Assigns sequential references to stored objects using configurable counters",
+	"devDependencies": {
+		"@itrocks/mysql-maintainer": "^0.5.0",
+		"@itrocks/tree-property": "^0.0.1",
+		"@types/node": "^24.10",
+		"typescript": "^7.0"
+	},
+	"engines": {
+		"node": ">=24"
+	},
+	"exports": {
+		".": "./cjs/counter.js",
+		"./mysql": "./cjs/mysql.js",
+		"./mysql-tree": "./cjs/mysql-tree.js",
+		"./storage": "./cjs/storage.js"
+	},
+	"files": [
+		"LICENSE",
+		"README.md",
+		"cjs",
+		"docs",
+		"!**/*.map"
+	],
+	"homepage": "https://it.rocks",
+	"keywords": [
+		"backend",
+		"counter",
+		"decorator",
+		"it.rocks",
+		"mysql",
+		"numbering",
+		"sequence"
+	],
+	"license": "LGPL-3.0-or-later",
+	"name": "@itrocks/counter",
+	"peerDependencies": {
+		"@itrocks/mysql-maintainer": "^0.5.0",
+		"@itrocks/tree-property": "^0.0.1"
+	},
+	"peerDependenciesMeta": {
+		"@itrocks/mysql-maintainer": {
+			"optional": true
+		},
+		"@itrocks/tree-property": {
+			"optional": true
+		}
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/itrocks-ts/counter.git"
+	},
+	"scripts": {
+		"build": "tsc"
+	},
+	"version": "0.1.0"
+}
