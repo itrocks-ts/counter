@@ -1,35 +1,26 @@
-# MySQL integration
+# Data source integration
 
 *This documentation was written by an artificial intelligence and may contain errors or approximations.
 It has not yet been fully reviewed by a human. If anything seems unclear or incomplete,
 please feel free to contact the author of this package.*
 
-In an it.rocks application using the standard MySQL adapter, set this composition in `config.yaml`.
-Install `@itrocks/mysql-maintainer` to use either MySQL entry point.
+`@Counter` registers `BeforeSave` and `AfterDelete` from
+[`@itrocks/storage-event`](https://github.com/itrocks-ts/storage-event). It calculates the reference before saving
+and uses the saved entity's identifier to record the assignment. After deletion, it uses the object's stored
+values and identifier to release the assignment.
 
-```yaml
-compose:
-  '@itrocks/mysql:Mysql': '@itrocks/counter/mysql:Mysql'
-```
+Counter allocation and rewind assume one writer at a time. A failed storage operation may leave an incomplete assignment.
 
-For an application using [tree properties](https://github.com/itrocks-ts/tree-property), use the combined adapter.
+## Use with it.rocks
 
-```yaml
-compose:
-  '@itrocks/mysql:Mysql': '@itrocks/counter/mysql-tree:Mysql'
-```
+Use a data source that dispatches storage events for the usual save and delete operations.
 
-The adapter inherits [automatic schema maintenance](https://github.com/itrocks-ts/mysql-maintainer).
-`@Counter` registers `BeforeSave` and `AfterDelete` for its declaring class. The adapter dispatches these events
-from inserts, updates and deletions. Counter allocation and rewind assume one writer at a time. Counter processing can
-leave an incomplete assignment if a storage operation fails.
+## Use outside it.rocks
 
-## Other storage engines
+Use the [storage event integration](https://github.com/itrocks-ts/storage-event/blob/main/docs/dependencies.md)
+for the chosen data source. It must support standard storage operations for reading, saving and searching
+entities and deleting assignments by identifier.
 
-Use an adapter that dispatches `@itrocks/storage-event` events. The source must support `select` for looking up
-references and `deleteId` for removing assignments.
-
-Wrap each write with `writeCounters(source, object, write)` from `@itrocks/counter/storage`. Pass the entity being
-updated as the fourth argument on updates. The wrapper dispatches `BeforeSave` before writing the object and runs
-its completion callbacks after the adapter returns the saved entity. After deletion, dispatch `AfterDelete` with
-the object's stored values and identifier so the counter can release the assignment.
+An adapter that manages its own event dispatch can call `writeCounters(source, object, write, existing?)` from
+`@itrocks/counter/storage` to dispatch save events. Pass the connected entity as `existing` on updates and return
+the saved entity from `write`. After deletion, dispatch `AfterDelete` with each deleted record and its identifier.

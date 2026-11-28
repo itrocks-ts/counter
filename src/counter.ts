@@ -9,7 +9,6 @@ import { INPUT }                   from '@itrocks/transformer'
 import { JSON }                    from '@itrocks/transformer'
 import { READ }                    from '@itrocks/transformer'
 import { setPropertyTransformers } from '@itrocks/transformer'
-import { SQL }                     from '@itrocks/transformer'
 import { Unique }                  from '@itrocks/unique'
 import { setCounter }              from './counter-property'
 import { incrementCounters }       from './counter-storage'
@@ -86,9 +85,8 @@ export function Counter(...args: (string | number | undefined)[]): CounterDecora
 			{ format: HTML, direction: INPUT, transformer: () => IGNORE },
 			{ format: JSON, direction: INPUT, transformer: () => IGNORE },
 			{
-				format:      SQL,
 				direction:   READ,
-				transformer: (value: string, object, name) =>
+				transformer: (value, object, name) =>
 					(new ReflectProperty(object, name).type.type !== Number) ? value     :
 					(value == null)                                          ? undefined :
 					numericCounterReference(value)

@@ -27,7 +27,7 @@ import { rawCounterValue }         from './numbering'
 import { rewindCounterValue }      from './numbering'
 
 type CounterDeleteSource   = CounterStorage & Pick<DataSource, 'deleteId'>
-export type CounterStorage = Pick<DataSource, 'connectObject' | 'read' | 'save' | 'search' | 'searchOne' | 'select'>
+export type CounterStorage = Pick<DataSource, 'connectObject' | 'read' | 'save' | 'search' | 'searchOne'>
 
 function classPathOf(type: Type)
 {
@@ -103,8 +103,7 @@ async function referenceOwner<T extends object>(
 	source: CounterStorage, type: Type<T>, name: keyof T, reference: CounterReference
 )
 {
-	const { rows } = await source.select(type, ['id'], { [name]: reference } as SearchType<T>, new Limit(1))
-	return rows[0]?.rootId
+	return (await source.searchOne(type, { [name]: reference } as SearchType<T>, new Limit(1)))?.id
 }
 
 export async function rewindCounters<T extends object>(object: T, context: AfterDeleteContext<CounterDeleteSource>)
@@ -144,15 +143,11 @@ async function usedCounterValues<T extends object>(
 )
 {
 	const references = new Map<string, CounterReference>()
-	for (const { cells: [cell], rootId } of (await source.select(type, [String(name)])).rows) {
-		if (
-			(cell.kind !== 'value')
-			|| ((typeof cell.value !== 'number') && ((typeof cell.value !== 'string') || !cell.value))
-		) {
-			continue
-		}
+	for (const object of await source.search(type)) {
+		const value: unknown = object[name]
+		if ((typeof value !== 'number') && ((typeof value !== 'string') || !value)) continue
 
-		references.set(String(rootId), cell.value)
+		references.set(String(object.id), value)
 	}
 	const assignments = await source.search(CounterAssignment, { counterKey: String(entry.id) }, new Sort(['-id']))
 	const tracked     = assignments.flatMap(({ lastValue, ownerKey }) => references.delete(ownerKey) ? [lastValue] : [])

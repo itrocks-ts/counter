@@ -12,9 +12,10 @@ Assigns sequential references to stored objects using configurable counters.
 It has not yet been fully reviewed by a human. If anything seems unclear or incomplete,
 please feel free to contact the author of this package.*
 
-## Usage with it.rocks
+## Declare a counter
 
-Configure the [MySQL adapter](docs/dependencies.md) and mark an optional string property on a stored class.
+Mark an optional string property on a stored class. Use a
+[data source that dispatches storage events](docs/dependencies.md).
 
 ```ts
 import { Counter } from '@itrocks/counter'
@@ -31,7 +32,7 @@ export class Issue
 ```
 
 The number is assigned when the object is first saved. An existing object with an empty number receives one when
-it is next saved. Each decorated property is unique within its table.
+it is next saved. Each decorated property is unique within its store.
 
 The decorator takes any of these forms. The arguments are optional.
 
@@ -67,9 +68,9 @@ prefix, suffix or active padding. String fields can use any mode and formatting 
 Supported modes are `numeric` (1, 2, …, 10), `alphabetic` (A, B, …, Z, AA) and
 `alphanumeric` (1, 2, …, 9, A, …, Z, 10).
 
-`CounterEntry` is the business object stored in `counter`. It has one row per class path and property.
+`CounterEntry` is the business object stored in `counter`. It has one entry per class path and property.
 Class paths follow the composition convention, for example `/app/issue:Issue`.
-The row stores the five format settings and the last unformatted value in `lastValue`. For example, a saved
+The entry stores the five format settings and the last unformatted value in `lastValue`. For example, a saved
 reference of `#0000A-T` has a `lastValue` of `A`. Editing `lastValue` changes the starting point for the next
 number. When that value is incompatible with the current mode, the next assignment starts from the highest
 compatible value still in use or from an empty value if none exists.
