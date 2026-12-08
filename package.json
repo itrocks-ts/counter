@@ -11,6 +11,7 @@
 		"@itrocks/decorator": "latest",
 		"@itrocks/length": "latest",
 		"@itrocks/property-view": "latest",
+		"@itrocks/read-only": "latest",
 		"@itrocks/reflect": "latest",
 		"@itrocks/storage": "latest",
 		"@itrocks/storage-event": "latest",
@@ -54,5 +55,5 @@
 	"scripts": {
 		"build": "tsc"
 	},
-	"version": "0.3.0"
+	"version": "0.4.0"
 }

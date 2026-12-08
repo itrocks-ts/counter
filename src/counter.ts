@@ -1,14 +1,12 @@
 import { constructorOf }           from '@itrocks/class-type'
+import { IF_EMPTY }                from '@itrocks/property-view'
+import { Invisible }               from '@itrocks/property-view'
+import { ReadOnly }                from '@itrocks/read-only'
 import { ReflectProperty }         from '@itrocks/reflect'
 import { AfterDelete }             from '@itrocks/storage-event'
 import { BeforeSave }              from '@itrocks/storage-event'
-import { EDIT }                    from '@itrocks/transformer'
-import { HTML }                    from '@itrocks/transformer'
-import { IGNORE }                  from '@itrocks/transformer'
-import { INPUT }                   from '@itrocks/transformer'
-import { JSON }                    from '@itrocks/transformer'
-import { READ }                    from '@itrocks/transformer'
-import { setPropertyTransformers } from '@itrocks/transformer'
+import { EDIT, READ }              from '@itrocks/transformer'
+import { setPropertyTransformer }  from '@itrocks/transformer'
 import { Unique }                  from '@itrocks/unique'
 import { setCounter }              from './counter-property'
 import { incrementCounters }       from './counter-storage'
@@ -77,21 +75,17 @@ export function Counter(...args: (string | number | undefined)[]): CounterDecora
 		setCounter(target, property, defaults)
 		const type = constructorOf(target)
 
-		BeforeSave(incrementCounters)(type)
 		AfterDelete(rewindCounters)(type)
+		BeforeSave(incrementCounters)(type)
+		Invisible<T>(EDIT, IF_EMPTY)(target, property)
+		ReadOnly<T>()(target, property)
 		Unique<T>()(target, property)
-		setPropertyTransformers(target, property, [
-			{ format: HTML, direction: EDIT,  transformer: () => '' },
-			{ format: HTML, direction: INPUT, transformer: () => IGNORE },
-			{ format: JSON, direction: INPUT, transformer: () => IGNORE },
-			{
-				direction:   READ,
-				transformer: (value, object, name) =>
-					(new ReflectProperty(object, name).type.type !== Number) ? value     :
-					(value == null)                                          ? undefined :
-					numericCounterReference(value)
-			}
-		])
+
+		setPropertyTransformer(target, property, '', READ, (value, object, name) =>
+			(new ReflectProperty(object, name).type.type !== Number) ? value     :
+			(value == null)                                          ? undefined :
+			numericCounterReference(value)
+		)
 	}
 }
 

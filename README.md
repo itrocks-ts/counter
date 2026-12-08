@@ -33,6 +33,8 @@ export class Issue
 
 The number is assigned when the object is first saved. An existing object with an empty number receives one when
 it is next saved. Each decorated property is unique within its store.
+The form omits an unassigned counter. Once assigned, the reference is displayed through
+[`@ReadOnly()`](https://github.com/itrocks-ts/read-only), using the property's HTML output transformer when available.
 
 The decorator takes any of these forms. The arguments are optional.
 
