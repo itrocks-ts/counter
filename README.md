@@ -75,12 +75,12 @@ Class paths follow the composition convention, for example `/app/issue:Issue`.
 The entry stores the five format settings and the last unformatted value in `lastValue`. For example, a saved
 reference of `#0000A-T` has a `lastValue` of `A`. Editing `lastValue` changes the starting point for the next
 number. When that value is incompatible with the current mode, the next assignment starts from the highest
-compatible value still in use or from an empty value if none exists.
+compatible value recoverable from the stored objects or from an empty value if none exists.
 
-Deleting the object holding `lastValue` restores the most recent surviving assignment. With no remaining
-values, `lastValue` becomes empty. Assignments store the object's identifier and the raw value, so changes
-to the format leave earlier references usable for rewinding. References without an assignment can be recovered
-when the current format identifies their raw value unambiguously.
+Deleting the object whose reference matches the current formatted `lastValue` restores the highest compatible
+value recoverable from the remaining objects. If none can be recovered, `lastValue` becomes empty. Recovery
+requires the current format to identify the raw value unambiguously. A format change can leave earlier
+references outside that format. Existing references remain on their objects and still prevent duplicates.
 
 `nextCounterValue(counter, isUsed, usedValues?)` uses the type of `counter.lastValue` for the returned value,
 the reference and the reference lookup. Start with `0` for a number field or `''` for a string field.

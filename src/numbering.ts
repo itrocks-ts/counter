@@ -51,7 +51,7 @@ export function formatNumber(value: bigint, mode: string): string
 	}
 }
 
-function formatReference(digits: string, { length, padding, prefix, suffix }: CounterFormat)
+export function formatReference(digits: string, { length, padding, prefix, suffix }: CounterFormat)
 {
 	const size = [...(prefix + digits + suffix)].length
 	if (!Number.isSafeInteger(length) || (length < 0) || (Math.max(size, length) > maxCounterLength)) {

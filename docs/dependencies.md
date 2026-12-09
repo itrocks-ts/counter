@@ -6,10 +6,10 @@ please feel free to contact the author of this package.*
 
 `@Counter` registers `BeforeSave` and `AfterDelete` from
 [`@itrocks/storage-event`](https://github.com/itrocks-ts/storage-event). It calculates the reference before saving
-and uses the saved entity's identifier to record the assignment. After deletion, it uses the object's stored
-values and identifier to release the assignment.
+and checks for duplicates on the stored objects. After deletion of the current reference, it reads the remaining
+objects to rewind the counter.
 
-Counter allocation and rewind assume one writer at a time. A failed storage operation may leave an incomplete assignment.
+Counter allocation and rewind assume one writer at a time. A failed object save may leave a gap in the sequence.
 
 ## Use with it.rocks
 

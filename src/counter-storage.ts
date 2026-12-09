@@ -5,21 +5,18 @@ import type { Type }               from '@itrocks/class-type'
 import { typeOf }                  from '@itrocks/class-type'
 import type { DataSource }         from '@itrocks/storage'
 import type { Entity }             from '@itrocks/storage'
-import type { Identifier }         from '@itrocks/storage'
 import { Limit }                   from '@itrocks/storage'
 import type { SearchType }         from '@itrocks/storage'
-import { Sort }                    from '@itrocks/storage'
 import type { AfterDeleteContext } from '@itrocks/storage-event'
 import type { BeforeSaveContext }  from '@itrocks/storage-event'
 import { storeOf }                 from '@itrocks/store'
 import { relative }                from 'node:path'
 import { sep }                     from 'node:path'
-import { CounterAssignment }       from './counter-assignment'
 import { CounterEntry }            from './counter-entry'
 import { counterProperties }       from './counter-property'
 import { assertNumericCounter }    from './numbering'
-import type { CounterReference }   from './numbering'
-import type { CounterValue }       from './numbering'
+import { formatReference }         from './numbering'
+import { isCounterMode }           from './numbering'
 import { nextRawCounterValue }     from './numbering'
 import { numericCounterReference } from './numbering'
 import { rawCounterValue }         from './numbering'
@@ -38,8 +35,8 @@ function classPathOf(type: Type)
 
 export async function incrementCounters<T extends object>(object: T, context: BeforeSaveContext)
 {
-	const { afterSave, existing, source } = context
-	const type = typeOf(object)
+	const { existing, source } = context
+	const type                 = typeOf(object)
 	if (!storeOf(type)) {
 		throw new TypeError('A counter property requires a stored class')
 	}
@@ -64,42 +61,20 @@ export async function incrementCounters<T extends object>(object: T, context: Be
 		const referenceOf = (value: string) => numeric ? numericCounterReference(value) : value
 		const next        = await nextRawCounterValue(
 			entry,
-			async reference => (await referenceOwner(source, type, name, referenceOf(reference))) !== undefined,
-			async () => {
-				if (!record) {
-					return []
-				}
-				const { tracked, untracked } = await usedCounterValues(source, type, name, record)
-
-				return [...tracked, ...untracked]
-			}
+			async reference => Boolean(await source.searchOne(
+				type, { [name]: referenceOf(reference) } as SearchType<T>, new Limit(1)
+			)),
+			() => usedCounterValues(source, type, name, entry)
 		)
 
 		if (record) {
 			await saveCounterValue(source, record, next.lastValue)
 		}
-		const assigned = record ?? await source.save(Object.assign(entry, { lastValue: next.lastValue }))
+		else {
+			await source.save(Object.assign(entry, { lastValue: next.lastValue }))
+		}
 		Object.assign(object, { [name]: referenceOf(next.reference) })
-		afterSave(saved => keepAssignment(source, assigned, next, saved.id))
 	}
-}
-
-async function keepAssignment(
-	source: DataSource, entry: Entity<CounterEntry>, value: CounterValue, ownerId: Identifier
-)
-{
-	await source.save(Object.assign(new CounterAssignment(), {
-		counterKey: String(entry.id),
-		lastValue:  value.lastValue,
-		ownerKey:   String(ownerId)
-	}))
-}
-
-async function referenceOwner<T extends object>(
-	source: DataSource, type: Type<T>, name: keyof T, reference: CounterReference
-)
-{
-	return (await source.searchOne(type, { [name]: reference } as SearchType<T>, new Limit(1)))?.id
 }
 
 export async function rewindCounters<T extends object>(object: T, context: AfterDeleteContext)
@@ -108,23 +83,15 @@ export async function rewindCounters<T extends object>(object: T, context: After
 	if (id === undefined) return
 	const type      = typeOf(object)
 	const classPath = classPathOf(type)
-	const ownerKey  = String(id)
 	for (const { name } of counterProperties(type)) {
 		const reference: unknown = object[name]
 		if ((typeof reference !== 'number') && ((typeof reference !== 'string') || !reference)) continue
 		const entry = await source.searchOne(CounterEntry, { classPath, property: name }, new Limit(1))
-		if (!entry) continue
+		if (!entry?.lastValue || !isCounterMode(entry.mode))               continue
+		if (String(reference) !== formatReference(entry.lastValue, entry)) continue
 
-		const counterKey = String(entry.id)
-		const assignment = await source.searchOne(CounterAssignment, { counterKey, ownerKey }, new Limit(1))
-		const raw        = assignment ? assignment.lastValue : rawCounterValue(reference, entry)
-		if (assignment) {
-			await source.deleteId(CounterAssignment, assignment.id)
-		}
-		if ((raw !== entry.lastValue) && (assignment || (reference !== entry.lastValue))) continue
-
-		const { tracked, untracked } = await usedCounterValues(source, type, name, entry)
-		await saveCounterValue(source, entry, tracked[0] ?? rewindCounterValue(untracked) ?? '')
+		const values = await usedCounterValues(source, type, name, entry)
+		await saveCounterValue(source, entry, rewindCounterValue(values, entry.mode) ?? '')
 	}
 }
 
@@ -135,22 +102,19 @@ function saveCounterValue(source: DataSource, entry: Entity<CounterEntry>, lastV
 }
 
 async function usedCounterValues<T extends object>(
-	source: DataSource, type: Type<T>, name: keyof T, entry: Entity<CounterEntry>
+	source: DataSource, type: Type<T>, name: keyof T, entry: CounterEntry
 )
 {
-	const references = new Map<string, CounterReference>()
+	const values: string[] = []
 	for (const object of await source.search(type)) {
 		const value: unknown = object[name]
 		if ((typeof value !== 'number') && ((typeof value !== 'string') || !value)) continue
 
-		references.set(String(object.id), value)
+		const raw = rawCounterValue(value, entry)
+		if (raw !== undefined) {
+			values.push(raw)
+		}
 	}
-	const assignments = await source.search(CounterAssignment, { counterKey: String(entry.id) }, new Sort(['-id']))
-	const tracked     = assignments.flatMap(({ lastValue, ownerKey }) => references.delete(ownerKey) ? [lastValue] : [])
-	const untracked   = [...references.values()].flatMap(reference => {
-		const raw = rawCounterValue(reference, entry)
-		return raw ? [raw] : []
-	})
 
-	return { tracked, untracked }
+	return values
 }
