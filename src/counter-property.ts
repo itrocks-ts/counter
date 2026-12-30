@@ -4,12 +4,13 @@ import { decoratorOf }       from '@itrocks/decorator/property'
 import { ReflectClass }      from '@itrocks/reflect'
 import type { CounterMode }  from './numbering'
 
-interface CounterDefaults
+export interface CounterDefaults
 {
 	length:  number
 	mode:    CounterMode
 	padding: string
 	prefix:  string
+	start?:  0 | 1
 	suffix:  string
 }
 

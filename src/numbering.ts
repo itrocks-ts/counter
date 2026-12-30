@@ -81,7 +81,7 @@ function isCounterValue(value: string, mode: CounterMode)
 }
 
 export async function nextCounterValue<T extends CounterReference>(
-	counter: CounterFormat & { lastValue: T },
+	counter: CounterFormat & { lastValue: T, start?: 0 | 1 },
 	isUsed: (reference: CounterPrimitive<T>) => boolean | Promise<boolean>,
 	usedValues: () => Iterable<CounterPrimitive<T>> | Promise<Iterable<CounterPrimitive<T>>> = () => []
 ): Promise<CounterValue<CounterPrimitive<T>>>
@@ -95,7 +95,8 @@ export async function nextCounterValue<T extends CounterReference>(
 	const next    = await nextRawCounterValue(
 		{ ...counter, lastValue: String(counter.lastValue) },
 		value => isUsed(convert(value)),
-		usedValues
+		usedValues,
+		counter.start
 	)
 
 	return { lastValue: convert(next.lastValue), reference: convert(next.reference) }
@@ -104,7 +105,8 @@ export async function nextCounterValue<T extends CounterReference>(
 export async function nextRawCounterValue(
 	counter: CounterFormat & { lastValue: string },
 	isUsed: (reference: string) => boolean | Promise<boolean>,
-	usedValues: () => Iterable<CounterReference> | Promise<Iterable<CounterReference>>
+	usedValues: () => Iterable<CounterReference> | Promise<Iterable<CounterReference>>,
+	start: 0 | 1 = 1
 ): Promise<CounterValue>
 {
 	const { mode } = counter
@@ -114,7 +116,12 @@ export async function nextRawCounterValue(
 	const lastValue = isCounterValue(counter.lastValue, mode)
 		? counter.lastValue
 		: String(rewindCounterValue(await usedValues(), mode) ?? '')
-	let   position = parseCounterValue(lastValue, mode)
+	if ((start === 0) && (mode === 'alphabetic')) {
+		throw new TypeError('Alphabetic counters have no zero reference')
+	}
+	let position = (!lastValue && (start === 0))
+		? -1n
+		: parseCounterValue(lastValue, mode)
 	do {
 		position ++
 		const raw       = formatNumber(position, mode)
@@ -170,14 +177,17 @@ export function rawCounterValue(reference: CounterReference, format: CounterForm
 	return match
 }
 
-export function rewindCounterValue<T extends CounterReference>(values: Iterable<T>, mode: CounterMode = 'alphanumeric')
-{
+export function rewindCounterValue<T extends CounterReference>(
+	values: Iterable<T>, mode: CounterMode = 'alphanumeric', before?: string
+) {
 	let greatest = ''
 	let result: T | undefined
 	for (const candidate of values) {
 		const raw = String(candidate)
 		if (!isCounterValue(raw, mode)) continue
 		const value = (mode === 'alphabetic') ? raw : raw.replace(/^0+(?=.)/, '')
+		// A deletion must never advance the sequence to a higher imported reference.
+		if (before && ((value.length > before.length) || ((value.length === before.length) && (value >= before)))) continue
 		if ((value.length > greatest.length) || ((value.length === greatest.length) && (value > greatest))) {
 			greatest = value
 			result   = candidate

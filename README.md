@@ -36,6 +36,11 @@ it is next saved. Each decorated property is unique within its store.
 The form omits an unassigned counter. Once assigned, the reference is displayed through
 [`@ReadOnly()`](https://github.com/itrocks-ts/read-only), using the property's HTML output transformer when available.
 
+For a sequence starting at zero, use `@Counter({ mode: 'alphanumeric', prefix: '#', start: 0 })`.
+The options object accepts the same formatting fields as the positional arguments, plus `start` (0 or 1, default 1).
+Alphabetic sequences always start at A. Each allocation checks the complete formatted reference against the store
+and skips occupied values until it finds a free one. Imported references need no advance of the counter.
+
 The decorator takes any of these forms. The arguments are optional.
 
 ```ts
@@ -78,13 +83,14 @@ number. When that value is incompatible with the current mode, the next assignme
 compatible value recoverable from the stored objects or from an empty value if none exists.
 
 Deleting the object whose reference matches the current formatted `lastValue` restores the highest compatible
-value recoverable from the remaining objects. If none can be recovered, `lastValue` becomes empty. Recovery
+value below it recoverable from the remaining objects. If none can be recovered, `lastValue` becomes empty. Recovery
 requires the current format to identify the raw value unambiguously. A format change can leave earlier
 references outside that format. Existing references remain on their objects and still prevent duplicates.
 
 `nextCounterValue(counter, isUsed, usedValues?)` uses the type of `counter.lastValue` for the returned value,
 the reference and the reference lookup. Start with `0` for a number field or `''` for a string field.
-`rewindCounterValue(values, mode?)` returns the highest compatible value in the input type, or `undefined`
+`rewindCounterValue(values, mode?, before?)` returns the highest compatible value below the optional raw upper
+bound in the input type, or `undefined`
 when no value is available. `CounterEntry.lastValue` is stored as text in both cases.
 
 `counterOf(target, property)` returns the decorator defaults, inherited by subclasses, or `undefined`.

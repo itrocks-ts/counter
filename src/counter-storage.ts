@@ -46,14 +46,15 @@ export async function incrementCounters<T extends object>(object: T, context: Be
 
 	for (const { defaults, name, numeric } of counterProperties(type)) {
 		const current = stored?.[name]
-		if (current) {
+		if (current || ((defaults.start === 0) && (current === 0))) {
 			Object.assign(object, { [name]: current })
 			continue
 		}
 
-		const target = { classPath, property: name }
-		const record = await source.searchOne(CounterEntry, target, new Limit(1))
-		const entry  = record ?? Object.assign(new CounterEntry(), defaults, target)
+		const { start, ...format } = defaults
+		const target               = { classPath, property: name }
+		const record               = await source.searchOne(CounterEntry, target, new Limit(1))
+		const entry                = record ?? Object.assign(new CounterEntry(), format, target)
 		if (numeric) {
 			assertNumericCounter(entry)
 		}
@@ -64,7 +65,8 @@ export async function incrementCounters<T extends object>(object: T, context: Be
 			async reference => Boolean(await source.searchOne(
 				type, { [name]: referenceOf(reference) } as SearchType<T>, new Limit(1)
 			)),
-			() => usedCounterValues(source, type, name, entry)
+			() => usedCounterValues(source, type, name, entry),
+			start
 		)
 
 		if (record) {
@@ -90,8 +92,9 @@ export async function rewindCounters<T extends object>(object: T, context: After
 		if (!entry?.lastValue || !isCounterMode(entry.mode))               continue
 		if (String(reference) !== formatReference(entry.lastValue, entry)) continue
 
-		const values = await usedCounterValues(source, type, name, entry)
-		await saveCounterValue(source, entry, rewindCounterValue(values, entry.mode) ?? '')
+		const values   = await usedCounterValues(source, type, name, entry)
+		const previous = rewindCounterValue(values, entry.mode, entry.lastValue)
+		await saveCounterValue(source, entry, previous ?? '')
 	}
 }
 
