@@ -57,5 +57,5 @@
 		"build": "tsc",
 		"test": "npm run build && node test/numbering.test.js"
 	},
-	"version": "0.5.2"
+	"version": "0.5.3"
 }
